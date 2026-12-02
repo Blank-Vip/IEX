@@ -462,7 +462,7 @@ struct AIChatView: View {
     @State private var headerOverflowInset: CGFloat = {
         let stored = UserDefaults.standard.object(forKey: SoulAppearancePreferences.headerAvatarSizeKey) as? Double
             ?? SoulAppearancePreferences.defaultHeaderAvatarSize
-        return SoulAppearancePreferences.headerAvatarSize(stored) + 20
+        return SoulAppearancePreferences.headerAvatarSize(stored) - 8
     }()
     @State private var showSessionSkills = false
     @State private var showSessionMCPs = false
@@ -933,7 +933,7 @@ struct AIChatView: View {
                         }
                 }
             }
-            .padding(.top, chatSearchBannerPadding ?? (callProvider == nil ? 0 : headerOverflowInset))
+            .padding(.top, chatSearchBannerPadding ?? (callProvider == nil ? 0 : max(headerOverflowInset, 28)))
             .background(alignment: .top) {
                 ChatSearchBannerAnchor(geometry: listGeometryContext)
                     .frame(height: 0)
@@ -2534,9 +2534,8 @@ struct AIChatView: View {
     private var chatHeaderSize: CGSize {
         let width = chatViewportWidth > 0 ? chatViewportWidth : UIScreen.main.bounds.width
         // The name sits BELOW the side controls, so it can use its own width.
-        // Only the circular avatar occupies the same vertical band as buttons.
         return CGSize(width: max(140, min(200, width - 120)),
-                      height: SoulAppearancePreferences.headerAvatarSize(headerAvatarSize) + 56 + (headerActivityText == nil ? 0 : 18))
+                      height: SoulAppearancePreferences.headerAvatarSize(headerAvatarSize) + 28 + (headerActivityText == nil ? 0 : 18))
     }
 
     /// [T-keyboard-hang] Everything the root-hosted header badge displays.
@@ -2646,47 +2645,53 @@ struct AIChatView: View {
         let modelName = SessionModelDisplay(store: configStore, draftGroupId: vm.initialGroupId)
             .displayName(for: vm.sessionId)
         let avatarDiscSize = SoulAppearancePreferences.headerAvatarSize(headerAvatarSize)
+        let providerIconSpacing: CGFloat = 6
         return VStack(spacing: 0) {
-            Button {
-                #if DEBUG
-                ChatSoulTapEvidence.record("avatar.action", details: ["wasPresented": showSoulSettings])
-                #endif
-                inputFocused = false
-                avatarCelebration = Date().addingTimeInterval(5)
-                showSoulSettings = true
-                #if DEBUG
-                ChatSoulTapEvidence.record("settings.requested", details: ["isPresented": showSoulSettings])
-                #endif
-            } label: {
-                ZStack {
-                    // The representable's SwiftUI host is interactive even when
-                    // its UIView is not. Only the Button owns this tap target.
-                    SoulHeaderAvatar(vm: vm, size: avatarDiscSize, celebration: avatarCelebration)
-                        .allowsHitTesting(false)
-                }
-                .contentShape(Circle())
+            HStack(spacing: providerIconSpacing) {
+                Button {
                     #if DEBUG
-                    .background {
-                        if ProcessInfo.processInfo.arguments.contains("--verify-soul-avatar") {
-                            ChatSoulTapTargetMarker()
-                                .allowsHitTesting(false)
+                    ChatSoulTapEvidence.record("avatar.action", details: ["wasPresented": showSoulSettings])
+                    #endif
+                    inputFocused = false
+                    avatarCelebration = Date().addingTimeInterval(5)
+                    showSoulSettings = true
+                    #if DEBUG
+                    ChatSoulTapEvidence.record("settings.requested", details: ["isPresented": showSoulSettings])
+                    #endif
+                } label: {
+                    ZStack {
+                        // The representable's SwiftUI host is interactive even when
+                        // its UIView is not. Only the Button owns this tap target.
+                        SoulHeaderAvatar(vm: vm, size: avatarDiscSize, celebration: avatarCelebration)
+                            .allowsHitTesting(false)
+                    }
+                    .contentShape(Circle())
+                        #if DEBUG
+                        .background {
+                            if ProcessInfo.processInfo.arguments.contains("--verify-soul-avatar") {
+                                ChatSoulTapTargetMarker()
+                                    .allowsHitTesting(false)
+                            }
+                        }
+                        #endif
+                }
+                .buttonStyle(ChatHeaderButtonStyle())
+                .contentShape(Circle())
+                .modifier(ChatNavigationGlassSurface(isCircle: true, isInteractive: false))
+                .accessibilityLabel("编辑灵魂：\(soulName)")
+                .accessibilityIdentifier("chat.soulAvatar")
+                .contextMenu {
+                    if let session = titlePillSession {
+                        Button { titlePillEditSession = session } label: {
+                            Label("编辑会话", systemImage: "pencil")
                         }
                     }
-                    #endif
-            }
-            .buttonStyle(ChatHeaderButtonStyle())
-            .contentShape(Circle())
-            .modifier(ChatNavigationGlassSurface(isCircle: true, isInteractive: false))
-            .zIndex(1)
-            .accessibilityLabel("编辑灵魂：\(soulName)")
-            .accessibilityIdentifier("chat.soulAvatar")
-            .contextMenu {
-                if let session = titlePillSession {
-                    Button { titlePillEditSession = session } label: {
-                        Label("编辑会话", systemImage: "pencil")
-                    }
                 }
+
+                navigationStatusCapsule
             }
+            .padding(.leading, NavigationStatusCapsule.diameter + providerIconSpacing)
+            .zIndex(1)
 
             Button { showModelPicker = true } label: {
                 SoulHeaderActivityText(vm: vm, assistantName: soulName, providerName: providerName, modelName: modelName,
@@ -2728,9 +2733,6 @@ struct AIChatView: View {
             // the name's top on device (Dalu, 2026-11-14). -10 keeps a
             // visible overlap without eating into the glyphs.
             .padding(.top, -10)
-
-            navigationStatusCapsule
-                .padding(.top, 4)
         }
         .dynamicTypeSize(.large)
         .blur(radius: titleIsVisuallyLocked ? 8 : 0)
@@ -6284,12 +6286,8 @@ private struct ChatNavigationBarAppearance: UIViewControllerRepresentable {
             } else {
                 badgeFrame = CGRect(x: barFrame.midX - 12, y: barBottom + 2, width: 24, height: 24)
             }
-            // Resting anchor: the first message should hug the badge's
-        // visible bottom (Dalu's annotated line, 2026-11-14). The frame
-        // carries ~13pt of dead space below the status row and the list's
-        // own first-cell spacing adds more, so report 8pt less than the
-        // frame overflow to land the first line on that line.
-        let overflow = badgeView == nil ? 0 : max(0, badgeFrame.maxY - barBottom - 8)
+            // Account for first-cell spacing when anchoring below the badge.
+            let overflow = badgeView == nil ? 0 : max(0, badgeFrame.maxY - barBottom - 8)
             if abs(reportedHeaderOverflow - overflow) > 0.5 {
                 reportedHeaderOverflow = overflow
                 DispatchQueue.main.async { [weak self] in self?.onHeaderOverflow?(overflow) }
@@ -6430,6 +6428,7 @@ private struct ChatNavigationBarAppearance: UIViewControllerRepresentable {
 /// Circular mark for the selected provider, shared by expanded and collapsed
 /// slots. The existing toggle action remains available in both placements.
 private struct NavigationStatusCapsule: View {
+    static let diameter: CGFloat = 24
     let provider: ProviderInstance?
     let isCollapsed: Bool
     var accessibilityHintText: String? = nil
@@ -6448,7 +6447,7 @@ private struct NavigationStatusCapsule: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 24, height: 24)
+            .frame(width: Self.diameter, height: Self.diameter)
             .background(.ultraThinMaterial, in: Circle())
             .clipShape(Circle())
             .contentShape(Circle())
