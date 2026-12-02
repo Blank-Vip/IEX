@@ -156,7 +156,7 @@ enum SoulStore {
 
     // MARK: - Body length rules (unified token count)
     //
-    // The personality body has a single hard cap of 2000 tokens, applied
+    // The personality body has a single hard cap of 5000 tokens, applied
     // at every write surface (Settings UI Save button, ze-config writer,
     // and the prompt-build-time fallback in `SystemPromptBuilder`).
     //
@@ -167,7 +167,7 @@ enum SoulStore {
     //
     // So "hello AB CD" with two CJK glyphs counts as 1 (hello) + 4 (A B C D) = 5.
 
-    static let bodyTokenLimit = 2000
+    static let bodyTokenLimit = 5000
 
     /// Count tokens in [body] under the unified rule. Empty / whitespace
     /// returns 0. CJK glyphs/punctuation count one-per-character; non-CJK
@@ -190,7 +190,7 @@ enum SoulStore {
         return count
     }
 
-    /// Classify [body] under the unified 2000-token rule. Empty /
+    /// Classify [body] under the unified 5000-token rule. Empty /
     /// whitespace-only bodies always return `.ok`.
     static func isOverLimit(_ body: String) -> SoulBodyLimitCheck {
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -450,7 +450,7 @@ enum SystemPromptBuilder {
         // changed. Always appended (with or without a personality body) so
         // the model never says "I can't change my personality". This hint
         // is system-owned text and is NOT counted against the user-facing
-        // SOUL body length limit (#356 / 500 EN words / 800 CN chars).
+        // SOUL body length limit (`SoulStore.bodyTokenLimit`).
         let soulEditHint =
             "---\n" +
             "SOUL.md fields (name / style / lang / body) can be edited two ways:\n" +

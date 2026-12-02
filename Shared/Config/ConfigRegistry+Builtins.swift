@@ -143,7 +143,7 @@ extension ConfigRegistry {
 
         // Personality body. The Settings UI calls this the "Personality
         // Prompt" — same field, different surface. Length cap is a unified
-        // 2000-token budget (CJK glyphs + CJK punctuation count one each;
+        // token budget (CJK glyphs + CJK punctuation count one each;
         // Latin words count one each) enforced via SoulStore.isOverLimit;
         // the schema does not carry a byte-level maxLength because a fixed
         // char count would be wrong for non-ASCII text. SoulMDParser
@@ -154,7 +154,7 @@ extension ConfigRegistry {
         r.register(ClosureField(
             path: "soul.body",
             displayName: "Soul personality body",
-            description: "Markdown body of SOUL.md — your character and voice. NOT the place for the \"You are X\" identity line (the app owns that template); write only personality / stance / tone guidance. Length cap: 2000 tokens total. CJK glyphs and CJK punctuation count one each; non-CJK text counts whitespace-delimited words. Mixed-language bodies add both kinds together.",
+            description: "Markdown body of SOUL.md — your character and voice. NOT the place for the \"You are X\" identity line (the app owns that template); write only personality / stance / tone guidance. Length cap: \(SoulStore.bodyTokenLimit) tokens total. CJK glyphs and CJK punctuation count one each; non-CJK text counts whitespace-delimited words. Mixed-language bodies add both kinds together.",
             valueSchema: .string(maxLength: nil),
             risk: .normal, revertable: true,
             reader: { .string(currentFile().body) },
