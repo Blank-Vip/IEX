@@ -5650,9 +5650,9 @@ private struct ChatLegacyRefractiveGlass: UIViewRepresentable {
         var configuration = GlassConfiguration.clear
         configuration.cornerRadius = 10_000 // engine clamps to half the short side
         configuration.refractionStrength = 0.95
-        configuration.blurRadius = 1.5
+        configuration.blurRadius = 4
         configuration.chromeStrength = 0.12
-        configuration.glassTintStrength = context.environment.colorScheme == .dark ? 0.14 : 0.09
+        configuration.glassTintStrength = context.environment.colorScheme == .dark ? 0.22 : 0.16
         configuration.physicsMode = .none
         view.configuration = configuration
     }
