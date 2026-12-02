@@ -13,41 +13,8 @@ import UniformTypeIdentifiers
 
 private let mountUILogger = AppLogger(category: "MountedFoldersUI")
 
-/// Carries the selected folder through the picker-dismissal handoff into the
-/// Add-Mount confirmation sheet.
-private struct PendingMount: Identifiable {
-    let id = UUID()
-    let url: URL
-    var name: String
-    var allowWrite: Bool
-}
-
 struct MountedFoldersSettingsView: View {
     @StateObject private var model = MountedFoldersViewModel()
-    @State private var pendingMount: PendingMount?
-    @State private var errorText: String?
-    /// One picker, one presentation.
-    ///
-    /// [T-mount-single-importer] This view used to carry two folder picker
-    /// modifiers (add + re-authorize) on the same `List`. SwiftUI keeps a
-    /// single presentation slot per modifier chain, so with both attached the
-    /// "+" button could flip its own flag without anything appearing.
-    ///
-    /// `isPickerPresented` drives the sheet; `pickerMode` carries the intent
-    /// and must stay set until the completion runs. Clearing the intent from
-    /// the `isPresented` setter instead (as an earlier revision did) made the
-    /// completion read nil and return early — the picker opened, "Open" was
-    /// tapped, and nothing happened.
-    @State private var pickerMode: MountPickerMode?
-    @State private var isPickerPresented = false
-    /// Why the last pick failed, shown in the list instead of disappearing
-    /// into a dismissed sheet.
-    @State private var pickerDiagnostic: String?
-
-    private enum MountPickerMode {
-        case add
-        case reauthorize(UUID)
-    }
 
     var body: some View {
         List {
@@ -60,7 +27,7 @@ struct MountedFoldersSettingsView: View {
             // unreliable — the picker returns, the sheet never appears, and the
             // whole flow looks dead. Editing inline has no presentation slot to
             // compete for.
-            if let pending = pendingMount {
+            if let pending = model.pendingMount {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Source path")
@@ -73,28 +40,28 @@ struct MountedFoldersSettingsView: View {
                     }
 
                     TextField("Name", text: Binding(
-                        get: { pendingMount?.name ?? "" },
-                        set: { pendingMount?.name = $0 }
+                        get: { model.pendingMount?.name ?? "" },
+                        set: { model.pendingMount?.name = $0 }
                     ))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
 
                     Toggle(isOn: Binding(
-                        get: { pendingMount?.allowWrite ?? true },
-                        set: { pendingMount?.allowWrite = $0 }
+                        get: { model.pendingMount?.allowWrite ?? true },
+                        set: { model.pendingMount?.allowWrite = $0 }
                     )) {
                         Text("Allow writes")
                     }
 
                     Button {
-                        confirmMount(pending)
+                        model.confirmMount()
                     } label: {
                         Label("Mount", systemImage: "checkmark.circle.fill")
                     }
                     .disabled(pending.name.trimmingCharacters(in: .whitespaces).isEmpty)
 
                     Button(role: .cancel) {
-                        pendingMount = nil
+                        model.pendingMount = nil
                     } label: {
                         Text("Cancel")
                     }
@@ -102,19 +69,6 @@ struct MountedFoldersSettingsView: View {
                     Text("New Mount")
                 } footer: {
                     Text("This will be the folder name under /var/ze/mounts/")
-                }
-            }
-
-            if let pickerDiagnostic {
-                Section {
-                    Label {
-                        Text(pickerDiagnostic)
-                            .font(.caption)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                    }
                 }
             }
 
@@ -158,8 +112,7 @@ struct MountedFoldersSettingsView: View {
                         }
                         .swipeActions(edge: .leading, allowsFullSwipe: false) {
                             Button {
-                                pickerMode = .reauthorize(entry.id)
-                                isPickerPresented = true
+                                model.presentPicker(for: .reauthorize(entry.id))
                             } label: {
                                 Label(String(localized: "Re-authorize"), systemImage: "key.fill")
                             }
@@ -167,8 +120,7 @@ struct MountedFoldersSettingsView: View {
                         }
                         .contextMenu {
                             Button {
-                                pickerMode = .reauthorize(entry.id)
-                                isPickerPresented = true
+                                model.presentPicker(for: .reauthorize(entry.id))
                             } label: {
                                 Label(String(localized: "Re-authorize"), systemImage: "key.fill")
                             }
@@ -195,65 +147,19 @@ struct MountedFoldersSettingsView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
-                    pendingMount = nil
-                    pickerMode = .add
-                    isPickerPresented = true
+                    model.presentPicker(for: .add)
                 } label: {
                     Image(systemName: "plus")
                 }
                 .disabled(model.isAtCapacity)
             }
         }
-        // Re-signed builds can lose SwiftUI's importer completion during dismissal.
-        // Use the UIKit delegate and open the folder in place for bookmarking.
-        .sheet(isPresented: $isPickerPresented) {
-            MountedFolderDocumentPicker(onPick: { url in
-                guard let mode = pickerMode else {
-                    isPickerPresented = false
-                    return
-                }
-                pickerMode = nil
-                pickerDiagnostic = nil
-                isPickerPresented = false
-                switch mode {
-                case .add:
-                    pendingMount = PendingMount(
-                        url: url,
-                        name: Self.defaultMountName(for: url),
-                        allowWrite: true
-                    )
-                    mountUILogger.info("picked \(url.path)")
-                case .reauthorize(let id):
-                    do {
-                        try model.reauthorize(id: id, pickedURL: url)
-                    } catch {
-                        errorText = error.localizedDescription
-                    }
-                }
-            }, onCancel: {
-                isPickerPresented = false
-                pickerMode = nil
-            })
-        }
         .alert(String(localized: "Error"),
-               isPresented: Binding(get: { errorText != nil },
-                                    set: { if !$0 { errorText = nil } })) {
-            Button(String(localized: "OK"), role: .cancel) { errorText = nil }
+               isPresented: Binding(get: { model.errorText != nil },
+                                    set: { if !$0 { model.errorText = nil } })) {
+            Button(String(localized: "OK"), role: .cancel) { model.errorText = nil }
         } message: {
-            Text(errorText ?? "")
-        }
-    }
-
-    private func confirmMount(_ pending: PendingMount) {
-        do {
-            _ = try model.add(
-                pickedURL: pending.url,
-                customName: pending.name,
-                userAllowWrite: pending.allowWrite
-            )
-            pendingMount = nil
-        } catch {
-            errorText = error.localizedDescription
+            Text(model.errorText ?? "")
         }
     }
 
@@ -282,7 +188,9 @@ struct MountedFoldersSettingsView: View {
             isReadOnlyFromFiles: false
         )
     }
+}
 
+private extension MountedFoldersViewModel {
     /// Trivial / meaningless segments often appearing at the end of an iCloud
     /// container identifier's reverse-DNS bundle ID (e.g. `iCloud~com~nssurge~inc`
     /// where "inc" is just the company suffix). We skip these when picking a
@@ -412,35 +320,29 @@ private struct MountedFolderRow: View {
     }
 }
 
-private struct MountedFolderDocumentPicker: UIViewControllerRepresentable {
-    let onPick: @MainActor (URL) -> Void
-    let onCancel: @MainActor () -> Void
+@MainActor
+private final class MountPickerCoordinator: NSObject, UIDocumentPickerDelegate {
+    private weak var model: MountedFoldersViewModel?
 
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
-        picker.allowsMultipleSelection = false
-        picker.shouldShowFileExtensions = true
-        picker.delegate = context.coordinator
-        return picker
+    init(model: MountedFoldersViewModel) { self.model = model }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        Task { @MainActor [weak self] in
+            guard let model = self?.model else { return }
+            if let url = urls.first {
+                model.handlePicked(url)
+            } else {
+                model.handleEmptyPick()
+            }
+        }
     }
 
-    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentAt url: URL) {
+        documentPicker(controller, didPickDocumentsAt: [url])
+    }
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        private let picker: MountedFolderDocumentPicker
-
-        init(_ picker: MountedFolderDocumentPicker) { self.picker = picker }
-
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            guard let url = urls.first else { return }
-            picker.onPick(url)
-        }
-
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            picker.onCancel()
-        }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        Task { @MainActor [weak self] in self?.model?.handlePickerCancelled() }
     }
 }
 
@@ -448,8 +350,23 @@ private struct MountedFolderDocumentPicker: UIViewControllerRepresentable {
 
 @MainActor
 final class MountedFoldersViewModel: ObservableObject {
+    struct PendingMount {
+        let url: URL
+        var name: String
+        var allowWrite: Bool
+    }
+
+    enum Intent {
+        case add
+        case reauthorize(UUID)
+    }
+
     @Published private(set) var entries: [MountedFolderEntry] = []
     @Published private(set) var states: [UUID: MountActivationState] = [:]
+    @Published var pendingMount: PendingMount?
+    @Published var errorText: String?
+    private var pickerCoordinator: MountPickerCoordinator?
+    private var pickerIntent: Intent?
 
     var isAtCapacity: Bool {
         entries.count >= MountedFoldersManager.maxMountCount
@@ -457,6 +374,69 @@ final class MountedFoldersViewModel: ObservableObject {
 
     init() {
         refresh()
+    }
+
+    func presentPicker(for intent: Intent) {
+        guard pickerCoordinator == nil else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard var presenter = scenes.filter({ $0.activationState == .foregroundActive })
+            .compactMap(\.keyWindow).first?.rootViewController else {
+            errorText = String(localized: "Unable to present the folder picker")
+            return
+        }
+        while let presented = presenter.presentedViewController {
+            presenter = presented
+        }
+
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+        picker.allowsMultipleSelection = false
+        picker.shouldShowFileExtensions = true
+        picker.modalPresentationStyle = .fullScreen
+        let coordinator = MountPickerCoordinator(model: self)
+        pickerIntent = intent
+        pickerCoordinator = coordinator
+        picker.delegate = coordinator
+        presenter.present(picker, animated: true)
+    }
+
+    fileprivate func handlePicked(_ url: URL) {
+        guard let pickerIntent else { return }
+        defer { finishPicker() }
+        switch pickerIntent {
+        case .add:
+            pendingMount = PendingMount(url: url, name: Self.defaultMountName(for: url), allowWrite: true)
+            mountUILogger.info("picked \(url.path)")
+        case .reauthorize(let id):
+            do {
+                try reauthorize(id: id, pickedURL: url)
+            } catch {
+                errorText = error.localizedDescription
+            }
+        }
+    }
+
+    fileprivate func handleEmptyPick() {
+        errorText = String(localized: "No folder was returned by the picker")
+        finishPicker()
+    }
+
+    fileprivate func handlePickerCancelled() {
+        finishPicker()
+    }
+
+    private func finishPicker() {
+        pickerIntent = nil
+        pickerCoordinator = nil
+    }
+
+    func confirmMount() {
+        guard let pending = pendingMount else { return }
+        do {
+            try add(pickedURL: pending.url, customName: pending.name, userAllowWrite: pending.allowWrite)
+            pendingMount = nil
+        } catch {
+            errorText = error.localizedDescription
+        }
     }
 
     func refresh() {

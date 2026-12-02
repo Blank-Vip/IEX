@@ -513,6 +513,20 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法讀取所選檔案" } }
       }
     },
+    "Unable to present the folder picker" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Unable to present the folder picker" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法打开文件夹选择器" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法開啟資料夾選擇器" } }
+      }
+    },
+    "No folder was returned by the picker" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No folder was returned by the picker" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选择器没有返回文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "選擇器沒有返回資料夾" } }
+      }
+    },
     "Unable to load selected image" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Unable to load selected image" } },
