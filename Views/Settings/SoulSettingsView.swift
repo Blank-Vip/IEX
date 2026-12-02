@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Settings page for SOUL.md — Ze's persistent personality file.
 /// Lives between Skills and Memory in the Agent Runtime section.
@@ -18,6 +19,7 @@ struct SoulSettingsView: View {
     @State private var bodyText: String = ""
     @State private var saveError: String? = nil
     @State private var didJustSave: Bool = false
+    @State private var showImportPicker: Bool = false
     @State private var showRestoreConfirm: Bool = false
     @State private var showForceSyncDone: Bool = false
     @StateObject private var loadedRef = LoadedFileRef()
@@ -25,6 +27,9 @@ struct SoulSettingsView: View {
     /// shows / hides reactively when the user toggles iCloud sync in
     /// Settings. Same pattern as SkillDetailView (#440 / 3a4fe546).
     @AppStorage("cloudSync.v2.enabled") private var iCloudSyncEnabled: Bool = false
+
+    private static let markdownType = UTType(filenameExtension: "md")
+        ?? UTType(importedAs: "net.daringfireball.markdown")
 
     private static var langOptions: [(label: String, value: String)] {
         [
@@ -101,11 +106,22 @@ struct SoulSettingsView: View {
 
             Section {
                 personalityEditor
+                Button {
+                    showImportPicker = true
+                } label: {
+                    Label(String(localized: "Import .md File"), systemImage: "square.and.arrow.down")
+                }
             } header: {
                 Text(String(localized: "Personality Prompt"))
             } footer: {
                 bodyLengthFooter
             }
+            .fileImporter(
+                isPresented: $showImportPicker,
+                allowedContentTypes: [Self.markdownType],
+                allowsMultipleSelection: false,
+                onCompletion: importMarkdown
+            )
 
             Section {
                 Button(role: .destructive) {
@@ -249,6 +265,36 @@ struct SoulSettingsView: View {
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    private func importMarkdown(_ result: Result<[URL], Error>) {
+        let urls: [URL]
+        switch result {
+        case .failure(let error):
+            // User cancelling the picker is not an error worth showing.
+            let nsError = error as NSError
+            if error is CancellationError
+                || (nsError.domain == NSCocoaErrorDomain && nsError.code == NSUserCancelledError) {
+                return
+            }
+            saveError = String(localized: "Unable to read the selected file")
+            return
+        case .success(let picked):
+            urls = picked
+        }
+        guard let url = urls.first else { return }
+        let hasAccess = url.startAccessingSecurityScopedResource()
+        defer {
+            if hasAccess { url.stopAccessingSecurityScopedResource() }
+        }
+        guard let data = try? Data(contentsOf: url),
+              let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) else {
+            saveError = String(localized: "Unable to read the selected file")
+            return
+        }
+        bodyText = text
+        saveError = nil
+        didJustSave = false
     }
 
     /// Footer under the personality editor. Renders a green count when the
