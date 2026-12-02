@@ -1315,8 +1315,7 @@ struct SoulHeaderAvatar: View {
         let headingWidth = ceil((heading as NSString).size(withAttributes: [.font: nameFont]).width)
         let contentWidth = headerActivityText.map { status in
             let statusWidth = ceil((status as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 12)]).width)
-            let modelWidth = ceil((modelName as NSString).size(withAttributes: [.font: nameFont]).width)
-            return max(headingWidth, statusWidth, modelWidth)
+            return max(headingWidth, statusWidth)
         } ?? headingWidth
         return min(maxPillWidth, contentWidth + 28)
     }
