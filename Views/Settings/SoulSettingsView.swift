@@ -28,9 +28,6 @@ struct SoulSettingsView: View {
     /// Settings. Same pattern as SkillDetailView (#440 / 3a4fe546).
     @AppStorage("cloudSync.v2.enabled") private var iCloudSyncEnabled: Bool = false
 
-    private static let markdownType = UTType(filenameExtension: "md")
-        ?? UTType(importedAs: "net.daringfireball.markdown")
-
     private static var langOptions: [(label: String, value: String)] {
         [
             (String(localized: "Auto"), "auto"),
@@ -116,12 +113,6 @@ struct SoulSettingsView: View {
             } footer: {
                 bodyLengthFooter
             }
-            .fileImporter(
-                isPresented: $showImportPicker,
-                allowedContentTypes: [Self.markdownType],
-                allowsMultipleSelection: false,
-                onCompletion: importMarkdown
-            )
 
             Section {
                 Button(role: .destructive) {
@@ -169,6 +160,29 @@ struct SoulSettingsView: View {
             }
         }
         .onAppear(perform: reload)
+        .sheet(isPresented: $showImportPicker) {
+            SoulMarkdownDocumentPicker { url in
+                defer { showImportPicker = false }
+                // Read through the codebase's shared helper (same as skill /
+                // chat imports): it coordinates the read so iCloud-backed
+                // providers materialize the file before it is consumed.
+                let text = try? SecurityScopedDocumentAccess.read(from: url) { readableURL -> String in
+                    let data = try Data(contentsOf: readableURL)
+                    if let decoded = String(data: data, encoding: .utf8) { return decoded }
+                    if let decoded = String(data: data, encoding: .utf16) { return decoded }
+                    throw CocoaError(.fileReadInapplicableStringEncoding)
+                }
+                guard let text else {
+                    saveError = String(localized: "Unable to read the selected file")
+                    return
+                }
+                bodyText = text
+                saveError = nil
+                didJustSave = false
+            } onCancel: {
+                showImportPicker = false
+            }
+        }
         .onChange(of: avatarItem) { item in
             guard let item else { return }
             Task {
@@ -265,36 +279,6 @@ struct SoulSettingsView: View {
                     .allowsHitTesting(false)
             }
         }
-    }
-
-    private func importMarkdown(_ result: Result<[URL], Error>) {
-        let urls: [URL]
-        switch result {
-        case .failure(let error):
-            // User cancelling the picker is not an error worth showing.
-            let nsError = error as NSError
-            if error is CancellationError
-                || (nsError.domain == NSCocoaErrorDomain && nsError.code == NSUserCancelledError) {
-                return
-            }
-            saveError = String(localized: "Unable to read the selected file")
-            return
-        case .success(let picked):
-            urls = picked
-        }
-        guard let url = urls.first else { return }
-        let hasAccess = url.startAccessingSecurityScopedResource()
-        defer {
-            if hasAccess { url.stopAccessingSecurityScopedResource() }
-        }
-        guard let data = try? Data(contentsOf: url),
-              let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .utf16) else {
-            saveError = String(localized: "Unable to read the selected file")
-            return
-        }
-        bodyText = text
-        saveError = nil
-        didJustSave = false
     }
 
     /// Footer under the personality editor. Renders a green count when the
@@ -416,5 +400,40 @@ struct SoulSettingsView: View {
 
     private final class LoadedFileRef: ObservableObject {
         var value: SoulFile = SoulFile(metadata: .default, body: "")
+    }
+}
+
+private struct SoulMarkdownDocumentPicker: UIViewControllerRepresentable {
+    private static let markdownType = UTType(filenameExtension: "md")
+        ?? UTType(importedAs: "net.daringfireball.markdown")
+
+    let onPick: @MainActor (URL) -> Void
+    let onCancel: @MainActor () -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [Self.markdownType], asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.shouldShowFileExtensions = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let picker: SoulMarkdownDocumentPicker
+
+        init(_ picker: SoulMarkdownDocumentPicker) { self.picker = picker }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else { return }
+            picker.onPick(url)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            picker.onCancel()
+        }
     }
 }

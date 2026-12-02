@@ -8,6 +8,7 @@
 //
 
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 private let mountUILogger = AppLogger(category: "MountedFoldersUI")
@@ -27,7 +28,7 @@ struct MountedFoldersSettingsView: View {
     @State private var errorText: String?
     /// One picker, one presentation.
     ///
-    /// [T-mount-single-importer] This view used to carry two `.fileImporter`
+    /// [T-mount-single-importer] This view used to carry two folder picker
     /// modifiers (add + re-authorize) on the same `List`. SwiftUI keeps a
     /// single presentation slot per modifier chain, so with both attached the
     /// "+" button could flip its own flag without anything appearing.
@@ -55,7 +56,7 @@ struct MountedFoldersSettingsView: View {
             }
 
             // [T-mount-inline-editor] The confirmation used to be a `.sheet`.
-            // Chaining a sheet straight after `.fileImporter` dismisses is
+            // Chaining a sheet straight after the folder picker dismisses is
             // unreliable — the picker returns, the sheet never appears, and the
             // whole flow looks dead. Editing inline has no presentation slot to
             // compete for.
@@ -203,29 +204,17 @@ struct MountedFoldersSettingsView: View {
                 .disabled(model.isAtCapacity)
             }
         }
-        // Use SwiftUI's system file importer directly. It owns the Files
-        // presentation/dismissal lifecycle, so the provider's “Open” button
-        // reliably returns the selected security-scoped folder URL instead of
-        // leaving a nested UIDocumentPicker sheet stuck on screen.
-        .fileImporter(
-            isPresented: $isPickerPresented,
-            allowedContentTypes: [.folder],
-            allowsMultipleSelection: false
-        ) { result in
-            guard let mode = pickerMode else { return }
-            pickerMode = nil
-            pickerDiagnostic = nil
-
-            switch result {
-            case .failure(let error):
-                let ns = error as NSError
-                // Cancelling is not a failure.
-                if ns.code != NSUserCancelledError {
-                    pickerDiagnostic = "\(ns.domain) \(ns.code): \(ns.localizedDescription)"
-                    mountUILogger.warning("picker failed: \(ns.domain) \(ns.code) \(ns.localizedDescription)")
+        // Re-signed builds can lose SwiftUI's importer completion during dismissal.
+        // Use the UIKit delegate and open the folder in place for bookmarking.
+        .sheet(isPresented: $isPickerPresented) {
+            MountedFolderDocumentPicker(onPick: { url in
+                guard let mode = pickerMode else {
+                    isPickerPresented = false
+                    return
                 }
-            case .success(let urls):
-                guard let url = urls.first else { return }
+                pickerMode = nil
+                pickerDiagnostic = nil
+                isPickerPresented = false
                 switch mode {
                 case .add:
                     pendingMount = PendingMount(
@@ -241,7 +230,10 @@ struct MountedFoldersSettingsView: View {
                         errorText = error.localizedDescription
                     }
                 }
-            }
+            }, onCancel: {
+                isPickerPresented = false
+                pickerMode = nil
+            })
         }
         .alert(String(localized: "Error"),
                isPresented: Binding(get: { errorText != nil },
@@ -420,7 +412,37 @@ private struct MountedFolderRow: View {
     }
 }
 
-// MARK: - Add mount sheet
+private struct MountedFolderDocumentPicker: UIViewControllerRepresentable {
+    let onPick: @MainActor (URL) -> Void
+    let onCancel: @MainActor () -> Void
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+        picker.allowsMultipleSelection = false
+        picker.shouldShowFileExtensions = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let picker: MountedFolderDocumentPicker
+
+        init(_ picker: MountedFolderDocumentPicker) { self.picker = picker }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else { return }
+            picker.onPick(url)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            picker.onCancel()
+        }
+    }
+}
 
 // MARK: - ViewModel
 

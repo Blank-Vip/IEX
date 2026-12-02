@@ -499,6 +499,20 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "助理圖示（Emoji）" } }
       }
     },
+    "Import .md File" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Import .md File" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "导入 .md 文件" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "導入 .md 文件" } }
+      }
+    },
+    "Unable to read the selected file" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Unable to read the selected file" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法读取所选文件" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法讀取所選檔案" } }
+      }
+    },
     "Unable to load selected image" : {
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Unable to load selected image" } },
