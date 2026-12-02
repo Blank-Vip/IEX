@@ -2463,8 +2463,11 @@ import Darwin
         try require(!descendants(window).contains { ($0.accessibilityIdentifier?.hasPrefix(opposite) ?? false) && isVisible($0, in: window) },
                     "Native and legacy glass branches are mutually exclusive")
         if !nativeGlass {
-            let lenses = descendants(window).compactMap { $0 as? OpenGlassView }
-            try require(lenses.count == 4, "Four real Metal lens views are attached")
+            let views = descendants(window)
+            let materials = views.compactMap { $0 as? ChatLegacyMaterialEffectView }
+            let lenses = views.compactMap { $0 as? OpenGlassView }
+            try require(materials.count == 2 && lenses.count == 2,
+                        "Two system materials and two Metal lens views are attached")
             try require(OpenGlassView.verifyUnregisterDuringFrame(),
                         "Removing and reattaching every glass view during a frame preserves renderer storage")
             let counts = lenses.map(\.renderedFrameCount)

@@ -5527,7 +5527,7 @@ private struct ChatToolbarSideGlass: ViewModifier {
         let shape = isCircle ? AnyShape(Circle()) : AnyShape(Capsule())
         return content
             .padding(-inset)
-            .modifier(ChatNavigationGlassSurface(isCircle: isCircle))
+            .modifier(ChatNavigationGlassSurface(isCircle: isCircle, usesLegacyRefraction: true))
             .clipShape(shape)
             .compositingGroup()
             // Same drop shadow as ChatLegacyGlassSurface, scaled for a 44pt
@@ -5545,6 +5545,7 @@ private struct ChatNavigationGlassSurface: ViewModifier {
     var isCircle = false
     // Avatar presses use the Button; native glass interaction is optional.
     var isInteractive = true
+    var usesLegacyRefraction = false
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -5568,18 +5569,18 @@ private struct ChatNavigationGlassSurface: ViewModifier {
     @ViewBuilder
     private func materialFallback(_ content: Content) -> some View {
         if isCircle {
-            content.background(ChatLegacyGlassSurface(shape: Circle()))
+            content.background(ChatLegacyGlassSurface(shape: Circle(), usesRefraction: usesLegacyRefraction))
                 .background(ChatNativeGlassMarker(shape: "circle", native: false).allowsHitTesting(false))
         } else {
-            content.background(ChatLegacyGlassSurface(shape: Capsule()))
+            content.background(ChatLegacyGlassSurface(shape: Capsule(), usesRefraction: usesLegacyRefraction))
                 .background(ChatNativeGlassMarker(shape: "capsule", native: false).allowsHitTesting(false))
         }
     }
 }
 
-/// Metal refraction on older systems; retain a static accessibility fallback.
 private struct ChatLegacyGlassSurface<S: InsettableShape>: View {
     let shape: S
+    let usesRefraction: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
@@ -5589,8 +5590,14 @@ private struct ChatLegacyGlassSurface<S: InsettableShape>: View {
         ZStack {
             if reduceTransparency {
                 shape.fill(Color(uiColor: .secondarySystemBackground))
+            } else if !usesRefraction {
+                ChatLegacySystemMaterial()
             } else if scenePhase == .active, MTLCreateSystemDefaultDevice() != nil {
                 ChatLegacyRefractiveGlass().clipShape(shape)
+                shape.strokeBorder(LinearGradient(stops: [
+                    .init(color: .white.opacity(dark ? 0.62 : 0.78), location: 0),
+                    .init(color: .clear, location: 0.32)
+                ], startPoint: .top, endPoint: .bottom), lineWidth: 0.5)
             } else {
                 shape.fill(.ultraThinMaterial)
                 shape.fill(Color.white.opacity(dark ? 0.06 : 0.10))
@@ -5611,7 +5618,27 @@ private struct ChatLegacyGlassSurface<S: InsettableShape>: View {
     }
 }
 
-/// Only the background is bridged: foreground controls retain native hit testing.
+final class ChatLegacyMaterialEffectView: UIVisualEffectView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = min(bounds.width, bounds.height) / 2
+    }
+}
+
+private struct ChatLegacySystemMaterial: UIViewRepresentable {
+    func makeUIView(context: Context) -> ChatLegacyMaterialEffectView {
+        let view = ChatLegacyMaterialEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+        view.clipsToBounds = true
+        view.isUserInteractionEnabled = false
+        view.accessibilityElementsHidden = true
+        return view
+    }
+
+    func updateUIView(_ view: ChatLegacyMaterialEffectView, context: Context) {
+        view.overrideUserInterfaceStyle = context.environment.colorScheme == .dark ? .dark : .light
+    }
+}
+
 private struct ChatLegacyRefractiveGlass: UIViewRepresentable {
     func makeUIView(context: Context) -> OpenGlassView {
         let view = OpenGlassView(configuration: .clear)
@@ -5622,10 +5649,10 @@ private struct ChatLegacyRefractiveGlass: UIViewRepresentable {
     func updateUIView(_ view: OpenGlassView, context: Context) {
         var configuration = GlassConfiguration.clear
         configuration.cornerRadius = 10_000 // engine clamps to half the short side
-        configuration.refractionStrength = 0.8
-        configuration.blurRadius = 3
-        configuration.chromeStrength = 0.08
-        configuration.glassTintStrength = context.environment.colorScheme == .dark ? 0.22 : 0.16
+        configuration.refractionStrength = 0.95
+        configuration.blurRadius = 1.5
+        configuration.chromeStrength = 0.12
+        configuration.glassTintStrength = context.environment.colorScheme == .dark ? 0.14 : 0.09
         configuration.physicsMode = .none
         view.configuration = configuration
     }
