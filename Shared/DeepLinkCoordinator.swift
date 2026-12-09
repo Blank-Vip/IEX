@@ -6,6 +6,7 @@ import SwiftUI
 /// matching screen on the other.
 enum SettingsDeepLinkTarget: Equatable {
     case home
+    case tailscale
     case providers
     case providerDetail(instanceId: String)
     case modelGroups

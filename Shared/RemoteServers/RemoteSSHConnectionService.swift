@@ -59,9 +59,10 @@ final class RemoteSSHConnectionService: ObservableObject {
         await append(.init(phase: .verifyingHost, title: "正在验证服务器主机指纹"), for: server.id)
 
         do {
+            let endpoint = try await TailscaleRouting.tcpEndpoint(host: server.normalizedHost, port: server.port)
             let client = try await SSHClient.connect(
-                host: server.normalizedHost,
-                port: server.port,
+                host: endpoint.host,
+                port: endpoint.port,
                 authenticationMethod: authentication,
                 hostKeyValidator: .custom(keyValidator),
                 reconnect: .never

@@ -842,6 +842,25 @@ extension AIChatViewModel {
                 messages[msgIdx].blocks[blockIdx].content = toolOutput
             }
 
+        case "tailscale_status", "tailscale_configure", "tailscale_delete_config":
+            if tu.name == "tailscale_delete_config" {
+                let manager = TailscaleManager.shared
+                guard await RemoteServerAIConfirmationGate.shared.request(
+                    .tailscaleDelete(hostname: manager.configuration.hostname, tailnet: manager.status.tailnet),
+                    isDestructive: true
+                ) else {
+                    toolOutput = "用户未允许删除 Tailscale 配置，未执行删除。"
+                    toolSuccess = false
+                    break
+                }
+            }
+            let tailscaleResult = await TailscaleAIToolGateway.execute(name: tu.name, arguments: toolArgs)
+            toolOutput = tailscaleResult.output
+            toolSuccess = tailscaleResult.success
+            if msgIdx < messages.count, blockIdx < messages[msgIdx].blocks.count {
+                messages[msgIdx].blocks[blockIdx].content = toolOutput
+            }
+
         case "remote_disk_draft", "remote_disk_configure_credentials", "remote_disk_delete":
             let diskResult = await RemoteDiskAIToolGateway.execute(name: tu.name, arguments: toolArgs)
             toolOutput = diskResult.output

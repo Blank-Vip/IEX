@@ -62,6 +62,7 @@ enum AIApprovalPresentation: Equatable, Sendable {
     case diskCredential(disk: Disk, credential: DiskCredential)
     case diskDelete(disk: Disk, retainsSharedSSH: Bool)
     case sessionDelete(title: String?, targetID: String)
+    case tailscaleDelete(hostname: String, tailnet: String?)
     case favoriteDelete(name: String, kind: FavoriteKind, id: UUID)
     case subagentConfigure(model: SubagentModel?, thinking: Bool?)
 }

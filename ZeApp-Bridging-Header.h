@@ -24,6 +24,12 @@ bool ish_jit_is_enabled(void);
 #include <stddef.h>
 size_t jit_describe(char *buf, size_t size);
 
+// Embedded Tailscale tsnet c-archive. The archive is built by
+// scripts/prepare-ze-native-deps.sh for the iOS 16 deployment target.
+char *ZeTailscaleHandle(const char *request);
+void ZeTailscaleFree(char *response);
+
+
 // Additional headers not in umbrella
 #include "fs/devices.h"
 

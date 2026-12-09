@@ -124,6 +124,33 @@ jobs:
           path: keyboard-viewport-evidence/
           retention-days: 7
 
+  tailscale-settings-ui:
+    name: Verify Tailscale settings in Ze on Simulator
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: NativeOffloads/Tailscale/go.mod
+          cache-dependency-path: NativeOffloads/Tailscale/go.sum
+      - name: Test Tailscale network core
+        working-directory: NativeOffloads/Tailscale
+        run: go test -tags ts_omit_logtail,ts_omit_portmapper -count=2 -timeout 120s ./...
+      - name: Build Ze and capture the production Tailscale settings UI
+        run: bash scripts/test-tailscale-ui.sh
+      - name: Upload localized settings screenshots and xcresult
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tailscale-settings-ui
+          path: tailscale-ui-evidence/
+          retention-days: 14
+
   build:
     if: ${{ inputs.keyboard_review_only != true && inputs.animated_preview_only != true && inputs.multi_image_only != true && inputs.provider_review_only != true && (inputs.application_only != true || inputs.animation_only == true) }}
     name: Build Ze.app
@@ -950,6 +977,12 @@ jobs:
           touch "$UP2/deps/resources/RootfsPatch.bundle"
           touch "$UP2/deps/resources/alpine-rootfs.zip"
 
+      - name: Set up Go for the embedded Tailscale node
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: NativeOffloads/Tailscale/go.mod
+          cache-dependency-path: NativeOffloads/Tailscale/go.sum
+
       - name: Build Ze native dependencies
         shell: bash
         run: |
@@ -969,6 +1002,7 @@ jobs:
           test -f "$UP2/deps/libs/libish.a"
           test -f "$UP2/deps/libs/libish_emu.a"
           test -f "$UP2/deps/libs/libfakefs.a"
+          test -s "$UP2/deps/libs/libze_tailscale.a"
           test -f "$UP2/deps/resources/alpine-rootfs.zip"
           test -d "$UP2/deps/resources/RootfsPatch.bundle"
           for fw in FFmpeg libavcodec libavformat libavutil libavfilter libswresample libswscale; do
@@ -1098,6 +1132,18 @@ jobs:
           assert targets and all(x in ('16.0', '16.0.0') for x in targets), targets
           print('Ze Info.plist and Mach-O deployment target: iOS 16.0')
           PYIOS
+          # Verify the packaged Chinese strings in addition to the source catalog.
+          python3 - "$APP_AUDIT" <<'PYTS'
+          import pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          key = 'Allow %@ to remove this Tailscale node?'
+          for lang in ('zh-Hans', 'zh-Hant'):
+              strings = plistlib.loads((app / f'{lang}.lproj' / 'Localizable.strings').read_bytes())
+              assert 'Tailscale' in strings[key] and any('\u3400' <= c <= '\u9fff' for c in strings[key]), lang
+              print(lang, strings[key])
+          PYTS
+          test -s "$APP_AUDIT/ThirdPartyNotices.txt"
+          nm -gU "$APP_AUDIT/Ze" | grep -F '_ZeTailscaleHandle' >/dev/null
           test -f "$APP_AUDIT/Assets.car"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundleAlternateIcons:AppIcon-Light:CFBundleIconName' "$APP_AUDIT/Info.plist")" = "AppIcon-Light"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundleAlternateIcons:AppIcon-Dark:CFBundleIconName' "$APP_AUDIT/Info.plist")" = "AppIcon-Dark"

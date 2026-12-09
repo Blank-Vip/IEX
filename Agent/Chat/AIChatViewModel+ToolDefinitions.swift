@@ -252,6 +252,7 @@ extension AIChatViewModel {
         tools.append(contentsOf: RemoteServerAIToolGateway.definitions())
         tools.append(contentsOf: GitHubAIToolGateway.definitions())
         tools.append(contentsOf: mediaFavoriteToolDefinitions())
+        tools.append(contentsOf: TailscaleAIToolGateway.definitions)
 
         return tools
     }

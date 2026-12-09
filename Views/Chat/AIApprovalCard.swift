@@ -592,6 +592,12 @@ private struct ApprovalCardContent {
                       Self.localized("%@ wants to permanently delete the local conversation %@.", soul, title),
                       impact: Self.localized("This cannot be undone. Messages, media, the conversation directory and persistent browser data will be deleted."),
                       fields: [Self.field("Conversation", title), Self.field("Target conversation ID", id), Self.field("Removal scope", scope)])
+        case .tailscaleDelete(let hostname, let tailnet):
+            let name = hostname.isEmpty ? Self.localized("This device") : hostname
+            self.init("point.3.connected.trianglepath.dotted", Self.localized("Allow %@ to remove this Tailscale node?", soul),
+                      Self.localized("%@ wants to sign this device out of Tailscale and delete its local node identity.", soul),
+                      impact: Self.localized("The node will leave the tailnet and Ze will delete its locally stored device key. You can add this device again later."),
+                      fields: [Self.field("Device", name), Self.field("Tailnet", tailnet ?? Self.localized("Unknown")), Self.field("Removal scope", Self.localized("This device's local node state"))])
         case .favoriteDelete(let name, let kind, let id):
             let type: String
             switch kind {

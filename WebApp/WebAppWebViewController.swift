@@ -56,6 +56,7 @@ final class WebAppWebViewController: UIViewController, WKNavigationDelegate, WKU
         } else {
             cfg.websiteDataStore = .default()
         }
+        TailscaleRouting.register(cfg.websiteDataStore)
         cfg.suppressesIncrementalRendering = false
         cfg.allowsInlineMediaPlayback = true
         // No JS bridge: leave userContentController bare. Don't register

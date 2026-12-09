@@ -43,7 +43,7 @@ final actor WebDAVRemoteStorageClient: RemoteStorageClient {
         config.timeoutIntervalForResource = 300
         self.profile = profile
         self.password = password
-        self.session = URLSession(configuration: config)
+        self.session = TailscaleRouting.session(configuration: config)
     }
 
     func testConnection() async throws {
@@ -136,8 +136,7 @@ final actor WebDAVRemoteStorageClient: RemoteStorageClient {
 final actor SMBRemoteStorageClient: RemoteStorageClient {
     private let profile: RemoteStorageProfile
     private let password: String
-    private let client: SMBClient
-    private var connected = false
+    private var connection: SMBClient?
 
     init(profile: RemoteStorageProfile, password: String) throws {
         guard profile.proto == .smb, let share = profile.share, !share.isEmpty else {
@@ -148,24 +147,26 @@ final actor SMBRemoteStorageClient: RemoteStorageClient {
         }
         self.profile = profile
         self.password = password
-        self.client = SMBClient(host: profile.host, port: profile.port > 0 ? profile.port : 445)
     }
 
-    private func connect() async throws {
-        guard !connected else { return }
+    private func connect() async throws -> SMBClient {
+        if let connection { return connection }
         do {
+            let endpoint = try await TailscaleRouting.tcpEndpoint(host: profile.host, port: profile.port > 0 ? profile.port : 445)
+            let client = SMBClient(host: endpoint.host, port: endpoint.port)
             try await client.login(username: profile.username, password: password)
             try await client.connectShare("\\\\\(profile.host)\\\(profile.share!)")
-            connected = true
+            connection = client
+            return client
         } catch {
             throw RemoteStorageClientError.requestFailed(0, error.localizedDescription)
         }
     }
 
-    func testConnection() async throws { try await connect(); _ = try await client.listDirectory(path: "/") }
+    func testConnection() async throws { _ = try await connect().listDirectory(path: "/") }
 
     func list(path: String) async throws -> [RemoteSFTPEntry] {
-        try await connect()
+        let client = try await connect()
         let directory = normalize(path)
         do {
             return try await client.listDirectory(path: directory).map {
@@ -176,13 +177,13 @@ final actor SMBRemoteStorageClient: RemoteStorageClient {
     }
 
     func upload(data: Data, to path: String) async throws {
-        try await connect()
+        let client = try await connect()
         do { try await client.upload(content: data, path: normalize(path)) }
         catch { throw RemoteStorageClientError.requestFailed(0, error.localizedDescription) }
     }
 
     func download(path: String) async throws -> Data {
-        try await connect()
+        let client = try await connect()
         do { return try await client.download(path: normalize(path)) }
         catch { throw RemoteStorageClientError.requestFailed(0, error.localizedDescription) }
     }
@@ -297,8 +298,7 @@ final actor FTPRemoteStorageClient: RemoteStorageClient {
     }
 
     private func open() async throws -> NWConnection {
-        let port = NWEndpoint.Port(rawValue: UInt16(profile.port > 0 ? profile.port : 21))!
-        let connection = NWConnection(host: NWEndpoint.Host(profile.host), port: port, using: parameters())
+        let connection = try await routedConnection(port: profile.port > 0 ? profile.port : 21)
         DispatchQueue.global().asyncAfter(deadline: .now() + 120) { connection.cancel() }
         do {
         try await waitReady(connection)
@@ -334,6 +334,14 @@ final actor FTPRemoteStorageClient: RemoteStorageClient {
         return NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
     }
 
+    private func routedConnection(port: Int) async throws -> NWConnection {
+        let endpoint = try await TailscaleRouting.tcpEndpoint(host: profile.host, port: port)
+        guard let number = UInt16(exactly: endpoint.port), let localPort = NWEndpoint.Port(rawValue: number) else {
+            throw RemoteStorageClientError.malformedResponse
+        }
+        return NWConnection(host: NWEndpoint.Host(endpoint.host), port: localPort, using: parameters())
+    }
+
     private func passiveConnection(_ control: NWConnection) async throws -> (NWConnection, Task<Void, Error>) {
         // EPSV works through NAT and with IPv6. Ignore PASV's advertised host:
         // connect only to the configured control host, avoiding FTP bounce.
@@ -346,8 +354,7 @@ final actor FTPRemoteStorageClient: RemoteStorageClient {
             try await send("PASV", on: control)
             portNumber = try RemoteFTPPassivePort.classic(await reply(on: control))
         }
-        guard let port = NWEndpoint.Port(rawValue: portNumber) else { throw RemoteStorageClientError.malformedResponse }
-        let connection = NWConnection(host: NWEndpoint.Host(profile.host), port: port, using: parameters())
+        let connection = try await routedConnection(port: Int(portNumber))
         DispatchQueue.global().asyncAfter(deadline: .now() + 120) { connection.cancel() }
         let readiness = Task { try await self.waitReady(connection) }
         return (connection, readiness)
@@ -458,7 +465,7 @@ final actor S3RemoteStorageClient: RemoteStorageClient {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 60
         config.timeoutIntervalForResource = 600
-        self.session = URLSession(configuration: config)
+        self.session = TailscaleRouting.session(configuration: config)
     }
 
     func testConnection() async throws { _ = try await list(path: profile.path) }

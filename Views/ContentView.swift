@@ -1894,6 +1894,8 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "gear")
                 }
+                .accessibilityLabel(Text("Settings"))
+                .accessibilityIdentifier("settings.open")
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -5512,6 +5514,7 @@ private struct InteractivePopGestureDisabler: UIViewRepresentable {
 // MARK: - Settings Sheet
 
 private enum SettingsDestination: Hashable {
+    case tailscale
     case providers
     case providerDetail(instanceId: String)
     case modelGroups
@@ -5717,6 +5720,14 @@ private struct SettingsSheet: View {
                                 .background(.blue, in: Circle())
                         }
                     }
+                    NavigationLink(value: SettingsDestination.tailscale) {
+                        Label {
+                            Text("Tailscale")
+                        } icon: {
+                            TailscaleSettingsIcon()
+                                .frame(width: 21, height: 21)
+                        }
+                    }
                     NavigationLink {
                         GitHubConnectorView()
                     } label: {
@@ -5890,6 +5901,8 @@ private struct SettingsSheet: View {
             }
             .navigationDestination(for: SettingsDestination.self) { dest in
                 switch dest {
+                case .tailscale:
+                    TailscaleSettingsView()
                 case .providers:
                     ProviderInstancesView()
                 case .providerDetail(let id):
@@ -6025,6 +6038,8 @@ private struct SettingsSheet: View {
             navPath.append(SettingsDestination.permissions)
         case .environments:
             navPath.append(SettingsDestination.environments)
+        case .tailscale:
+            navPath.append(SettingsDestination.tailscale)
         case .mcpIntegrations:
             navPath.append(SettingsDestination.mcpIntegrations)
         case .mcpServerDetail(let id):

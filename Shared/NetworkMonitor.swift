@@ -35,6 +35,7 @@ final class NetworkMonitor {
         dumpSystemProxySettings(reason: "monitor-start")
 
         monitor.pathUpdateHandler = { [weak self] path in
+            Task { await TailscaleManager.shared.networkPathChanged(path) }
             self?.handlePathUpdate(path)
         }
         monitor.start(queue: queue)

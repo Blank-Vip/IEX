@@ -141,6 +141,9 @@ enum DeepLinkRouter {
                 ? .mcpServerDetail(serverId: arg!)
                 : .mcpIntegrations
 
+        case "tailscale":
+            coord.pendingSettingsTarget = .tailscale
+
         case "memory":
             coord.pendingSettingsTarget = .memory
 

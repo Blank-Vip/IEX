@@ -267,6 +267,9 @@ approval_calls = {
     "Agent/Chat/AIChatViewModel+ToolDefinitions.swift": (
         ".sessionDelete(title: session.title, targetID: id), isDestructive: true",
     ),
+    "Agent/Chat/AIChatViewModel+ConcurrentTools.swift": (
+        ".tailscaleDelete(hostname: manager.configuration.hostname, tailnet: manager.status.tailnet), isDestructive: true",
+    ),
     "Agent/Chat/AIChatViewModel+MediaFavoriteTools.swift": (
         ".favoriteDelete(name: item.fileName, kind: kind, id: item.id), isDestructive: true",
     ),
@@ -276,14 +279,18 @@ approval_calls = {
 }
 call = r"RemoteServerAIConfirmationGate\.shared\.request\s*\("
 found = {}
-for path in ROOT.rglob("*.swift"):
-    if any(part.startswith(".") for part in path.relative_to(ROOT).parts):
+paths = subprocess.check_output(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.swift"], cwd=ROOT
+)
+for relative in paths.decode("utf-8").split("\0"):
+    if not relative:
         continue
+    path = ROOT / relative
     matches = re.findall(call, path.read_text())
     if matches:
         found[path.relative_to(ROOT).as_posix()] = len(matches)
-check("the production approval inventory contains exactly 13 request sites",
-      sum(found.values()) == 13 and found == {path: len(calls) for path, calls in approval_calls.items()})
+check("the production approval inventory contains exactly 14 request sites",
+      sum(found.values()) == 14 and found == {path: len(calls) for path, calls in approval_calls.items()})
 for path, calls in approval_calls.items():
     actual = re.findall(call + r"(.*?\bisDestructive:\s*[^)]*)\)", source(path), re.S)
     check(f"{path} binds each request to the matching operation and execution data",

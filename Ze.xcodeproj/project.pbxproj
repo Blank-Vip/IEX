@@ -8,6 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		D8D190000000000000000002 /* RemoteDiskAIDraftPresentationModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D1A0000000000000000002 /* RemoteDiskAIDraftPresentationModifier.swift */; };
+		TSB000000000000000000001 /* TailscaleManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = TSR000000000000000000001 /* TailscaleManager.swift */; };
+		TSB000000000000000000002 /* TailscaleAIToolGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = TSR000000000000000000002 /* TailscaleAIToolGateway.swift */; };
+		TSB000000000000000000003 /* TailscaleSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = TSR000000000000000000003 /* TailscaleSettingsView.swift */; };
+		TSB000000000000000000004 /* TailscaleRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = TSR000000000000000000004 /* TailscaleRouting.swift */; };
+		TSB000000000000000000005 /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = TSR000000000000000000005 /* ThirdPartyNotices.txt */; };
 		D8D190000000000000000001 /* RemoteDiskAIToolGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8D1A0000000000000000001 /* RemoteDiskAIToolGateway.swift */; };
 		A0AF100000000000000000B2 /* aot-targets.json in Resources */ = {isa = PBXBuildFile; fileRef = A0AF100000000000000000F2 /* aot-targets.json */; };
 		A0AF100000000000000000B1 /* AOJITRecordingTargets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AF100000000000000000F1 /* AOJITRecordingTargets.swift */; };
@@ -649,6 +654,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		TSR000000000000000000001 /* TailscaleManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Tailscale/TailscaleManager.swift; sourceTree = SOURCE_ROOT; };
+		TSR000000000000000000002 /* TailscaleAIToolGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Tailscale/TailscaleAIToolGateway.swift; sourceTree = SOURCE_ROOT; };
+		TSR000000000000000000003 /* TailscaleSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views/Settings/TailscaleSettingsView.swift; sourceTree = SOURCE_ROOT; };
+		TSR000000000000000000004 /* TailscaleRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Tailscale/TailscaleRouting.swift; sourceTree = SOURCE_ROOT; };
+		TSR000000000000000000005 /* ThirdPartyNotices.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = NativeOffloads/Tailscale/ThirdPartyNotices.txt; sourceTree = SOURCE_ROOT; };
 		D8D1A0000000000000000002 /* RemoteDiskAIDraftPresentationModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteDiskAIDraftPresentationModifier.swift; sourceTree = "<group>"; };
 		D8D1A0000000000000000001 /* RemoteDiskAIToolGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteDiskAIToolGateway.swift; sourceTree = "<group>"; };
 		A0AF100000000000000000F2 /* aot-targets.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "scripts/aot-targets.json"; sourceTree = SOURCE_ROOT; };
@@ -1894,6 +1904,9 @@
 				E5J000011 /* LoggingManager.swift */,
 				E5BADGE011 /* SessionBadgeStore.swift */,
 				E5F100011 /* NetworkMonitor.swift */,
+				TSR000000000000000000001 /* TailscaleManager.swift */,
+				TSR000000000000000000002 /* TailscaleAIToolGateway.swift */,
+				TSR000000000000000000004 /* TailscaleRouting.swift */,
 				E5F100012 /* LLMSessionRegistry.swift */,
 				E5F100013 /* ZeUserAgent.swift */,
 				E5E000016 /* PendingShare.swift */,
@@ -2388,6 +2401,7 @@
 				E5MNT0101 /* MountedFoldersManager.swift */,
 				E5MNT0102 /* MountedFolderCoordinator.swift */,
 				E5MNT0103 /* MountedFoldersSettingsView.swift */,
+				TSR000000000000000000003 /* TailscaleSettingsView.swift */,
 				E5SHV0101 /* SharedFolderVisibility.swift */,
 				E5SHV0103 /* SharedFoldersSettingsView.swift */,
 				E5SHV0104 /* MountDetailView.swift */,
@@ -2732,6 +2746,7 @@
 				E5JB00003 /* jieba.dict.utf8 in Resources */,
 				E5VC0000C /* zh_background_wordfreq.txt in Resources */,
 				E5JB00004 /* hmm_model.utf8 in Resources */,
+				TSB000000000000000000005 /* ThirdPartyNotices.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2838,6 +2853,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				E5UMC0001 /* UserMessageCollapsePolicy.swift in Sources */,
+				TSB000000000000000000001 /* TailscaleManager.swift in Sources */,
+				TSB000000000000000000002 /* TailscaleAIToolGateway.swift in Sources */,
+				TSB000000000000000000003 /* TailscaleSettingsView.swift in Sources */,
+				TSB000000000000000000004 /* TailscaleRouting.swift in Sources */,
 				AC0000202 /* ProviderCustomizationGenerated.swift in Sources */,
 				E54000AC1 /* DebugSkillGenerated.swift in Sources */,
 				E5FP00100 /* AppGroupChangeWatcher.swift in Sources */,
@@ -3681,6 +3700,7 @@
 					"-lish_emu",
 					"-lish",
 					"-lfakefs",
+					"-lze_tailscale",
 					"$(ZE_AOT_OBJECTS)",
 				);
 				ZE_AOT_OBJECTS = "$(SRCROOT)/aot/aot_busybox.o $(SRCROOT)/aot/aot_libcrypto.o $(SRCROOT)/aot/aot_libjpeg.o $(SRCROOT)/aot/aot_libssl.o $(SRCROOT)/aot/aot_libwebp.o $(SRCROOT)/aot/aot_musl.o $(SRCROOT)/aot/aot_numpy.o $(SRCROOT)/aot/aot_pcre2.o $(SRCROOT)/aot/aot_pillow.o $(SRCROOT)/aot/aot_pybinascii.o $(SRCROOT)/aot/aot_pyblake2.o $(SRCROOT)/aot/aot_pydatetime.o $(SRCROOT)/aot/aot_pyhashlib.o $(SRCROOT)/aot/aot_pyjson.o $(SRCROOT)/aot/aot_pymath.o $(SRCROOT)/aot/aot_pyselect.o $(SRCROOT)/aot/aot_pysocket.o $(SRCROOT)/aot/aot_pystruct.o $(SRCROOT)/aot/aot_python3.o $(SRCROOT)/aot/aot_pyzlib.o $(SRCROOT)/aot/aot_scp.o $(SRCROOT)/aot/aot_sqlite.o $(SRCROOT)/aot/aot_ssh.o $(SRCROOT)/aot/aot_zlib.o";
@@ -3741,6 +3761,7 @@
 					"-lish_emu",
 					"-lish",
 					"-lfakefs",
+					"-lze_tailscale",
 					"$(ZE_AOT_OBJECTS)",
 				);
 				ZE_AOT_OBJECTS = "$(SRCROOT)/aot/aot_busybox.o $(SRCROOT)/aot/aot_libcrypto.o $(SRCROOT)/aot/aot_libjpeg.o $(SRCROOT)/aot/aot_libssl.o $(SRCROOT)/aot/aot_libwebp.o $(SRCROOT)/aot/aot_musl.o $(SRCROOT)/aot/aot_numpy.o $(SRCROOT)/aot/aot_pcre2.o $(SRCROOT)/aot/aot_pillow.o $(SRCROOT)/aot/aot_pybinascii.o $(SRCROOT)/aot/aot_pyblake2.o $(SRCROOT)/aot/aot_pydatetime.o $(SRCROOT)/aot/aot_pyhashlib.o $(SRCROOT)/aot/aot_pyjson.o $(SRCROOT)/aot/aot_pymath.o $(SRCROOT)/aot/aot_pyselect.o $(SRCROOT)/aot/aot_pysocket.o $(SRCROOT)/aot/aot_pystruct.o $(SRCROOT)/aot/aot_python3.o $(SRCROOT)/aot/aot_pyzlib.o $(SRCROOT)/aot/aot_scp.o $(SRCROOT)/aot/aot_sqlite.o $(SRCROOT)/aot/aot_ssh.o $(SRCROOT)/aot/aot_zlib.o";

@@ -296,6 +296,7 @@ struct ZeApp: App {
                     ScheduledTaskStore.shared.start()
                     // Monitor network changes to keep iSH DNS up to date
                     NetworkMonitor.shared.start()
+                    Task { await TailscaleManager.shared.restoreIfNeeded() }
                     // Register FileProvider domain for shared files
                     Self.registerFileProviderDomain()
                     // Migrate legacy shared dir to App Group container

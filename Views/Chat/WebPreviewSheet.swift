@@ -45,6 +45,7 @@ final class WebViewHolder: NSObject, ObservableObject {
         // as the right-toolbar Open Browser and every agent tab.
         config.processPool = BrowserUseManager.sharedProcessPool
         config.websiteDataStore = .default()
+        TailscaleRouting.register(config.websiteDataStore)
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.preferences.isElementFullscreenEnabled = true
         config.setURLSchemeHandler(BrowserUseManager.sharedZeSchemeHandler, forURLScheme: "ze")

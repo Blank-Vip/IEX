@@ -13,6 +13,11 @@ The question-card view structure, typography, button style and detail-card prese
 - `src/ios/Agent/MessageList/CollectionViewMessageListV3/Coordinator/MessageListV3Coordinator+Search.swift`
 - `src/ios/Views/Chat/Markdown/TextKit/SelectableMarkdownTextView+SearchHighlight.swift`
 
+`NativeOffloads/Tailscale/` embeds the upstream Tailscale Go module `tailscale.com`
+at v1.94.2 using its BSD-3-Clause license. The module version and checksums are
+recorded in `NativeOffloads/Tailscale/go.mod` and `go.sum`. `ts_omit_logtail`
+disables log upload, and `ts_omit_portmapper` disables UPnP/NAT-PMP/PCP.
+
 The conversation sharing model, selection/preview controls, export pipeline, in-chat search matching/navigation and highlight drawing are also adapted from this pinned source. The matching Simplified Chinese translations are drawn from its `Localizable.xcstrings`. Ze adapters retain its existing message types, provider view model and tool renderer. See `docs/share-search-acceptance.md` for the behavioral and verification scope.
 - `src/ios/Views/Chat/ChatShareModel.swift`
 - `src/ios/Views/Chat/ChatShareSelectionView.swift`

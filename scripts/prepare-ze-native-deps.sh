@@ -214,4 +214,24 @@ for framework in FFmpeg libavcodec libavformat libavutil libavfilter libswresamp
     test -f "$output_dir/frameworks/$framework.framework/Info.plist"
 done
 
+# Tailscale's userspace tsnet node runs in the Ze process and exposes a local
+# SOCKS entry. It needs no Network Extension entitlement and targets iOS 16.
+command -v go >/dev/null || { echo "Go 1.25.5 is required for the embedded Tailscale node" >&2; exit 1; }
+(
+    cd "$repo_root/NativeOffloads/Tailscale"
+    export CC="$(xcrun --sdk "$native_sdk" -f clang)"
+    export CGO_CFLAGS="-target $native_target -isysroot $ios_sdk -mios-simulator-version-min=16.0"
+    if [ "$native_sdk" = iphoneos ]; then
+        export CGO_CFLAGS="-target $native_target -isysroot $ios_sdk -miphoneos-version-min=16.0"
+    fi
+    export CGO_LDFLAGS="$CGO_CFLAGS"
+    CGO_ENABLED=1 GOOS=ios GOARCH=arm64 go build -mod=readonly \
+        -buildmode=c-archive \
+        -trimpath \
+        -tags=ts_omit_logtail,ts_omit_portmapper \
+        -ldflags='-s -w' \
+        -o "$output_dir/libs/libze_tailscale.a" .
+)
+test -s "$output_dir/libs/libze_tailscale.a"
+
 echo "Prepared real Ze native dependencies in $output_dir"

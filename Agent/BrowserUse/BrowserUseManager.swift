@@ -193,6 +193,7 @@ final class BrowserUseManager: NSObject, ObservableObject {
         let config = WKWebViewConfiguration()
         config.processPool = sharedProcessPool
         config.websiteDataStore = .default()
+        TailscaleRouting.register(config.websiteDataStore)
         config.defaultWebpagePreferences.allowsContentJavaScript = true
         config.setURLSchemeHandler(Self.sharedZeSchemeHandler, forURLScheme: "ze")
 
