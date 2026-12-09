@@ -15,6 +15,7 @@ import (
 var sdkRelays = make(map[io.Closer]struct{})
 
 func closeSDKRelays() {
+	closeGuestRoutes(-1)
 	for stream := range sdkRelays {
 		stream.Close()
 		delete(sdkRelays, stream)

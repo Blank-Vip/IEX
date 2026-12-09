@@ -65,10 +65,14 @@ enum TailscaleRouting {
         return try await TailscaleManager.shared.forward(host: host, port: port)
     }
 
-    @MainActor static func register(_ store: WKWebsiteDataStore) {
-        guard #available(iOS 17.0, *), !webStores.contains(store) else { return }
-        webStores.add(store)
-        if let configuration = currentProxy()?.networkProxy { store.proxyConfigurations = [configuration] }
+    static func register(_ store: WKWebsiteDataStore) {
+        Task { @MainActor in
+            guard #available(iOS 17.0, *), !webStores.contains(store) else { return }
+            webStores.add(store)
+            if let configuration = currentProxy()?.networkProxy {
+                store.proxyConfigurations = [configuration]
+            }
+        }
     }
 
     static func session(configuration: URLSessionConfiguration) -> URLSession {

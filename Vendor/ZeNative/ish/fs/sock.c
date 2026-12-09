@@ -11,6 +11,7 @@
 #include "fs/path.h"
 #include "fs/real.h"
 #include "fs/sock.h"
+#include "fs/ze_guest_route.h"
 #include "debug.h"
 
 #define SOCKET_TYPE_MASK 0xf
@@ -385,6 +386,8 @@ int_t sys_connect(fd_t sock_fd, addr_t sockaddr_addr, uint_t sockaddr_len) {
     if (err < 0)
         return err;
 
+    err = ze_guest_destination(sock, (void *)&sockaddr);
+    if (err < 0) return err;
     err = connect(sock->real_fd, (void *) &sockaddr, sockaddr_len);
     if (err < 0) {
         int ce = errno;
@@ -570,6 +573,7 @@ int_t sys_getpeername(fd_t sock_fd, addr_t sockaddr_addr, addr_t sockaddr_len_ad
     if (res < 0)
         return errno_map();
 
+    ze_guest_original(sock, (void *)sockaddr, sizeof(sockaddr) < sockaddr_len ? sizeof(sockaddr) : sockaddr_len);
     int err = sockaddr_write(sockaddr_addr, sockaddr, sizeof(sockaddr), &sockaddr_len);
     if (err < 0)
         return err;
@@ -657,6 +661,10 @@ int_t sys_sendto(fd_t sock_fd, addr_t buffer_addr, dword_t len, dword_t flags, a
             goto error;
     }
 
+    if (sockaddr_addr) {
+        err = ze_guest_destination(sock, (void *)&sockaddr);
+        if (err < 0) goto error;
+    }
     ssize_t res = sendto(sock->real_fd, buffer, len, real_flags,
             sockaddr_addr ? (void *) &sockaddr : NULL, sockaddr_len);
     free(buffer);
@@ -827,6 +835,7 @@ int_t sys_recvfrom(fd_t sock_fd, addr_t buffer_addr, dword_t len, dword_t flags,
     }
     free(buffer);
     if (sockaddr_addr != 0) {
+        ze_guest_original(sock, (void *)sockaddr, sizeof(sockaddr) < sockaddr_len ? sizeof(sockaddr) : sockaddr_len);
         int err = sockaddr_write(sockaddr_addr, sockaddr, sizeof(sockaddr), &sockaddr_len);
         if (err < 0)
             return err;
@@ -1174,6 +1183,8 @@ int_t sys_sendmsg(fd_t sock_fd, addr_t msghdr_addr, int_t flags) {
     if (real_flags < 0)
         goto out_free_scm;
 
+    err = ze_guest_destination(sock, msg.msg_name);
+    if (err < 0) goto out_free_scm;
     err = sendmsg(sock->real_fd, &msg, real_flags);
     if (err < 0) {
         err = errno_map();
@@ -1380,6 +1391,7 @@ int_t sys_recvmsg(fd_t sock_fd, addr_t msghdr_addr, int_t flags) {
 
     // msg_name (changed)
     if (msg.msg_name != 0) {
+        ze_guest_original(sock, msg.msg_name, sizeof(msg_name) < msg.msg_namelen ? sizeof(msg_name) : msg.msg_namelen);
         int err = sockaddr_write(msg_fake.msg_name, msg.msg_name, sizeof(msg_name), &msg.msg_namelen);
         if (err < 0)
             return err;
@@ -1561,6 +1573,7 @@ static ssize_t sock_write(struct fd *fd, const void *buf, size_t size) {
 }
 
 static int sock_close(struct fd *fd) {
+    ze_guest_closed(fd);
     sockrestart_end_listen(fd);
     // FIXME next 3 lines should go in a function like release_unix_names
     inode_release_if_exist(fd->socket.unix_name_inode);

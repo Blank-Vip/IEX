@@ -113,6 +113,7 @@ func TestNodeLifecycleAndTailnetTraffic(t *testing.T) {
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
+	exerciseGuestRoutes(t, ctx, peer, p.TailscaleIPs[0])
 	endpoint, err := proxyConfiguration()
 	if err != nil {
 		t.Fatal(err)
