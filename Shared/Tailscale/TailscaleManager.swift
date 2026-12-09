@@ -29,7 +29,7 @@ struct TailscaleConfiguration: Codable, Equatable {
 
 struct TailscaleStatus: Decodable {
     var running = false
-    var backendState = "Stopped"
+    var backendState = "Reading"
     var authURL: String?
     var ips: [String] = []
     var dnsName: String?

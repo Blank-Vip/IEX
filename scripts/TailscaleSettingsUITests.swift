@@ -43,16 +43,13 @@ final class TailscaleSettingsUITests: XCTestCase {
         settingsScreenshot.lifetime = .keepAlways
         add(settingsScreenshot)
 
-        let stopped = app.staticTexts["已停止"]
-        let connected = app.staticTexts["已连接"]
-        let stateAppeared = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in stopped.exists || connected.exists },
-            object: nil
+        let row = app.descendants(matching: .any)["tailscale.nodeStatus"].firstMatch
+        let loaded = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND value == %@", "已停止"),
+            object: row
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [stateAppeared], timeout: 12), .completed,
-                       "The production settings page must read status from the linked tsnet Go library")
-
-        let stateEvidence = XCTAttachment(string: stopped.exists ? "stopped" : "connected")
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 12), .completed, app.debugDescription)
+        let stateEvidence = XCTAttachment(string: row.value as? String ?? "")
         stateEvidence.name = "tailscale-go-bridge-status.json"
         stateEvidence.lifetime = .keepAlways
         add(stateEvidence)

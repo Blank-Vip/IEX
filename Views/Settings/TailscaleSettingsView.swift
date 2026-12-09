@@ -39,6 +39,10 @@ struct TailscaleSettingsView: View {
                     } }
                 ))
                 LabeledContent("Status", value: stateLabel)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Status"))
+                    .accessibilityValue(Text(verbatim: stateLabel))
+                    .accessibilityIdentifier("tailscale.nodeStatus")
                 if manager.busy { ProgressView() }
                 if let tailnet = manager.status.tailnet { LabeledContent("Tailnet", value: tailnet) }
                 if let name = manager.status.dnsName { LabeledContent("Device DNS name", value: name) }
@@ -117,6 +121,7 @@ struct TailscaleSettingsView: View {
 
     private var stateLabel: String {
         switch manager.status.backendState {
+        case "Reading": return String(localized: "Reading node status…")
         case "Running": return String(localized: "Connected")
         case "Stopped": return String(localized: "Stopped")
         case "Starting": return String(localized: "Connecting")
